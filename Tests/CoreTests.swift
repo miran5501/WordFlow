@@ -37,6 +37,33 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(try CSV.parse(CSV.encode(cards)), cards)
     }
 
+    func testImportAndWidgetStorage() throws {
+        defer { try? FileManager.default.removeItem(at: Store.testRoot) }
+        let deck = Deck(cards: try CSV.parse("Harbor,Liman\nRiver,Nehir"))
+        try Store.write(deck, to: "deck.json")
+        let loaded = try Store.deck()
+        XCTAssertEqual(loaded.cards, deck.cards)
+        var progress = try Store.progress(loaded)
+        progress.record(next: false, count: 2)
+        progress.record(next: true, count: 2)
+        try Store.write(progress, to: Store.progressFile(""))
+        let result = try Store.progress(loaded)
+        XCTAssertEqual(result.completedProbe, true)
+        XCTAssertEqual(result.taps, 2)
+        XCTAssertEqual(result.position.index, 1)
+        XCTAssertEqual(try Store.progress(loaded, key: "other").taps, 0)
+        XCTAssertEqual(try Store.progress(Deck(cards: loaded.cards)).taps, 0)
+        try Data("broken".utf8).write(to: Store.file("deck.json"))
+        XCTAssertThrowsError(try Store.deck())
+    }
+
+    func testWrongSequence() {
+        var progress = Store.Progress(deck: UUID())
+        progress.record(next: true, count: 2)
+        progress.record(next: false, count: 2)
+        XCTAssertEqual(progress.completedProbe, false)
+    }
+
     func testTimedCards() {
         let start = Position(index: 1, reverse: true)
         XCTAssertTrue(start.advanced(by: 0, count: 3).reverse)

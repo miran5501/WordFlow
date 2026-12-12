@@ -4,8 +4,8 @@ Windows üzerinde kaynaklar hazırlandı. İlk sürümün Swift testleri ve IPA 
 
 ## Ne biliyoruz?
 
-- [Apple hesap koşulları](https://developer.apple.com/help/account/basics/about-your-developer-account/) kişisel cihazda ücretsiz test imkânı tanıyor. Personal Team için 7 günlük profil ve aynı anda 10 App ID sınırını hesaba katın. GitHub'da derlemek cihaza yükleme yetkisi vermez.
-- [Apple iOS yetenek tablosunda](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) App groups satırının Apple Developer sütunu ücretsiz hesap için kontrol edilmelidir. Araştırma aracında grafik işaretleri kayboldu. Bu nedenle ücretsiz desteği kesin olarak doğrulayamadım. Actions günlüğünde ilk adım bu satırın ham HTML’ini, başlığı ve karşılaştırma satırlarını yazdırmayı dener. Sayfa alınamazsa veya biçimi değişirse tarayıcıdan bakın. ADP ücretli programdır. Tablo izin verse bile her iki imzalı profilin aynı grubu yetkilendirmesi gerekir. [Apple grup yapılandırması](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/).
+- [Apple hesap koşulları](https://developer.apple.com/help/account/basics/about-your-developer-account/) kişisel cihazda ücretsiz test imkânı tanıyor. Personal Team için 7 günlük profil ve cihaz başına 3 uygulama (AltStore dahil), 3 cihaz ve 10 App ID sınırını hesaba katın. GitHub'da derlemek cihaza yükleme yetkisi vermez.
+- [Apple iOS yetenek tablosunda](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) App groups satırı ücretsiz Apple Developer sütununda da işaretli. 12 Aralık 2026 kontrolünde HTML’de üç sütunda da yes görüldü. Bu özellik için sırf grup kullanımı nedeniyle ücretli üyelik varsaymıyoruz. AltStore’un ana uygulama ile uzantıyı aynı yetkili gruba bağlaması ayrıca sınanmalı. Her iki bileşen de aynı gruba erişmeli. [Apple grup yapılandırması](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/).
 - [AltStore Classic App IDs](https://faq.altstore.io/altstore-classic/app-ids) uzantılar için de kimlik kaydeder. WordFlow için iki kimlik payı bırakın. [AltStore kaynak kodu](https://github.com/altstoreio/AltStore/blob/develop/AltStore/Operations/FetchProvisioningProfilesOperation.swift#L414-L445) gruba takım kimliğini ekleyerek kaydetmeyi dener. Bu geliştirme dalındaki davranış yüklü sürümünüzde değişebilir. Resmi kılavuzda özel WidgetKit uzantısının çalışacağına dair garanti bulamadım.
 - [Apple etkileşimli widget belgelerine](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities) göre standart AppIntent varsayılan olarak uzantı sürecinde çalışır. Düğmeler uygulamayı açmayı istemez. Kilit ekranı kimlik doğrulaması isteyebilir. Yenileme isteğinin kesin zamanı iOS'a bağlıdır. İlerleme varsayılan olarak elle yapılır.
 - Basic ortak yetki istemez. İki ayrı yerel depo vardır. [Widget yapılandırması](https://developer.apple.com/documentation/widgetkit/making-a-configurable-widget) tek kartı elle taşıma olanağı verir. Bir diğer ücretsiz alternatif aynı sabit CSV'yi iki hedefe derleme sırasında eklemektir. Bu yöntemler dinamik eşitleme sağlamaz.
@@ -13,11 +13,13 @@ Windows üzerinde kaynaklar hazırlandı. İlk sürümün Swift testleri ve IPA 
 
 ## Windows → GitHub → IPA
 
+Mevcut WordFlow deposu zaten oluşturuldu. Yeni depo açmıyorsanız ilk üç adımı atlayın. Windows üzerinde Git ve bir metin düzenleyici yeterli. Swift ve Xcode macOS çalıştırıcısında bulunur. GitHub CLI ile oturum kontrolü için gh auth status kullanın. Gerekirse gh auth login ile tarayıcıyı seçin. HTTPS Git kimlik doğrulaması bağımsızdır. Özel depo için macOS dakika ücretlerini kontrol edin. Deneme verilerini DeviceTest klasöründe yerel tutun.
+
 1. GitHub'da boş, tercihen özel bir WordFlow deposu oluşturun. README eklemeyin. Actions ayarlarında GitHub tarafından sağlanan runner ve resmi eylemler açık olmalı. Özel depoda macOS dakika kotasını ve harcama sınırını kontrol edin.
 2. Proje dizininde PowerShell açın. Git deposu main dalıyla başlatıldı. Aşağıdaki KULLANICI bölümünü değiştirin. Git kimliği istenirse kendi adınızı ve GitHub gizli e-posta adresinizi git config user.name ve git config user.email ile tanımlayın.
 
 ~~~powershell
-git add .
+git add -- App Shared Widget Tests .github .gitattributes .gitignore Package.swift Probe.entitlements README.md build.sh project.yml
 git commit -m "WordFlow iOS prototipi"
 git remote add origin https://github.com/KULLANICI/WordFlow.git
 git push -u origin main
@@ -48,7 +50,7 @@ River73,Nehir73
 ~~~
 
 4. Group IPA'yı aynı hesapla ve uzantıyı koruyarak kurun. Paket kimlikleri aynıdır, önceki sürümün yerini alabilir. Widget'ı kaldırıp yeniden ekleyin, Kart alanı boş kalsın. İmzalama reddedilirse hatayı kaydedin ve Basic'e dönün.
-5. Uygulama grup dizini bulduysa yukarıdaki sayıları benzersiz yeni sayılarla değiştirip kaydedin. Widget'ta Grup etiketi ve yeni ilk kelime görünmeli. Çevir ve sonraki düğmelerine birer kez basın. Uygulamaya dönüp Widget sonucunu oku seçin. İkinci kelime ve işlem sayısı 2 görünmeli. Sadece grup dizininin bulunması veya örnek kartın görünmesi yeterli kanıt değildir.
+5. Uygulama grup dizini bulduysa “Benzersiz test destesi hazırla” düğmesini kullanıp onaylayın. İlerleme adı ve Kart boş, otomatik geçiş kapalı olsun. Widget'ta Grup etiketi ve yeni ilk kelime görünmeli. Çevir ve sonraki düğmelerine birer kez basın. Uygulamaya dönüp Widget sonucunu oku seçin. Aynı kodla River, işlem sayısı 2 ve widget yanıtı alındı mesajı görünmeli. Sadece grup dizininin bulunması veya örnek kartın görünmesi yeterli kanıt değildir.
 6. Uçak modunda yeniden deneyin. Telefonu yeniden başlatıp kilidi açtıktan ve AltStore imzasını yeniledikten sonra verinin kaldığını kontrol edin. Sonuçları iOS ve AltStore sürümü, paket adı, galeri, çevirme, ileri ve geri aktarım olarak kaydedin. Hesap bilgilerinizi paylaşmayın.
 
 ## Kapsam ve kararlar
@@ -58,3 +60,15 @@ Uygulama destenin, uzantı ilerleme dosyasının tek yazarıdır. Yerel JSON dos
 Başlıksız giriş iki sütun ister. Virgüllü karşılıkları çift tırnağa alın. Ek sütunlar ancak english,turkish ile başlayan uygun genişlikte bir başlık varsa atlanır. Onaylı değişiklik bir önceki desteyi yedekler. Geri yükleme kartları getirir ve ilerlemeyi sıfırlar. XCTest tırnak, BOM, Türkçe karakter, ayraç, geçersiz kayıt ve döngüsel seçim davranışını kapsar.
 
 Cihaz doğrulamasına kadar kapsam bu deneyle sınırlı. Sonraki aşamalar liste ve dosya yönetimi, bağımsız widget ayarları ve otomatik sıralama, ardından tam ekran çalışma, testler, tekrar ve istatistikler. Bunlar bu sürümde bulunmuyor.
+
+## Güncelleme ve veri koruma
+
+1. Prototipte yalnızca deneme verisi kullanın. Değiştirmeden önce metin alanındaki tüm metni kopyalayıp Dosyalar’da bir UTF-8 metin dosyasına veya Notlar’a kaydedin. Geri almak için yapıştırıp kaydı onaylayın. Bu işlem sayacı sıfırlar. Tek yerel yedek sadece bir önceki desteyi tutar.
+2. Mevcut sürüm işlem sayacının taşınabilir yedeğini sunmaz. Test kaydına sayaç ile son kartı elle yazın. Tam çalışma geçmişi ve yedekleme sonraki aşamadadır. Uygulamayı silmek yerel veriyi kaybettirebilir.
+3. Güncellemede aynı Apple hesabı, aynı paket türü ve kimliklerle, uygulamayı silmeden yeni IPA’yı AltStore üzerinden yükleyin. İmzalama değişirse eski kapsayıcıya erişim garanti değildir. Basic ve Group depoları ayrıdır. Yenileme için yeniden yükleme yerine Refresh All kullanın.
+4. İlk USB eşlemesinden sonra kabloyu çıkarın. Özel Wi-Fi ağında AltServer çalışan bilgisayarı açık tutun. iPhone’da Refresh All ile iki uygulamanın süresini kontrol edin. Bulunmazsa USB ile yeniden deneyin. Uygulamanın çalışması çevrimdışı, ücretsiz imza yenilemesi ise Apple erişimi gerektirir.
+5. Kilit ekranına uzun basın, Özelleştir → Kilit Ekranı → Widget Ekle üzerinden WordFlow dikdörtgenini seçin. Kilitliyken kimlik doğrulama istenebilir. Hassas içerik kullanmayın.
+
+## Test kapsamı
+
+Swift Package Manager geçici bir dizinde üretimdeki JSON okuma ve yazma kodunu sınar. Test, widget ile aynı süreçte bir işlem dizisini canlandırır. iOS imzalama ve iki ayrı süreç arasındaki erişimi kanıtlamaz. GitHub [çıktı sistemi](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow) IPA dosyalarını süreli saklar. Süre dolarsa iş akışını yeniden çalıştırın. GitHub oturumunuzla indirin. Her iki paketi de aynı anda yüklemeyin.

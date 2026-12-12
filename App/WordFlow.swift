@@ -30,6 +30,16 @@ struct Probe: View {
                 Section("Widget bağlantısı") {
                     Label(Store.group == nil ? "Ayrı depolar" : "Grup dizini bulundu",
                           systemImage: Store.group == nil ? "internaldrive" : "link")
+                    if Store.group != nil {
+                        Text("Widget’ta Kart ve İlerleme adı boş, otomatik geçiş kapalı olsun. Test destesini kaydedin. Widget’ta aynı kodu görünce Çevir’e, ardından sağ oka dokunun.")
+                            .font(.footnote)
+                        Button("Benzersiz test destesi hazırla") {
+                            let code = String(UUID().uuidString.prefix(6))
+                            restoring = false
+                            pending = [Card(english: "Harbor \(code)", turkish: "Liman \(code)"),
+                                       Card(english: "River \(code)", turkish: "Nehir \(code)")]
+                        }
+                    }
                     Button("Widget sonucunu oku") { refresh() }
                 }
                 Section {
@@ -106,7 +116,14 @@ struct Probe: View {
             }
             backup = try Store.read("backup.json", fallback: Optional<Deck>.none)
             status = "\(deck.cards.count) kart · \(deck.cards[progress.position.index].english)"
-            if Store.group != nil { status += "\nVarsayılan widget işlem sayısı · \(progress.taps)" }
+            if Store.group != nil {
+                status += "\nVarsayılan widget işlem sayısı · \(progress.taps)"
+                if deck.id != Deck.sample.id && progress.completedProbe == true {
+                    status += "\nBu destede widget yanıtı alındı ✓"
+                } else {
+                    status += "\nÇevir → sonraki yanıtı bekleniyor"
+                }
+            }
         } catch { self.error = error.localizedDescription }
     }
 }

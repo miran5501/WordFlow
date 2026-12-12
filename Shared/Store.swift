@@ -29,10 +29,19 @@ enum Store {
         return nil
     }()
 
+    #if SWIFT_PACKAGE
+    static let testRoot = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    #endif
+
     static func file(_ name: String) throws -> URL {
+        #if SWIFT_PACKAGE
+        try FileManager.default.createDirectory(at: testRoot, withIntermediateDirectories: true)
+        return testRoot.appendingPathComponent(name)
+        #else
         if let group { return group.appendingPathComponent(name) }
         return try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                            appropriateFor: nil, create: true).appendingPathComponent(name)
+        #endif
     }
 
     static func read<T: Decodable>(_ name: String, fallback: T) throws -> T {
@@ -56,6 +65,19 @@ enum Store {
         var position = Position()
         var taps = 0
         var changed: Date?
+        var flippedFirst: Bool?
+        var completedProbe: Bool?
+
+        mutating func record(next: Bool, count: Int) {
+            if taps == 0 { flippedFirst = !next && position.index == 0 && !position.reverse }
+            if taps == 1 {
+                completedProbe = flippedFirst == true && next && count > 1 && position.index == 0 && position.reverse
+            }
+            if next { position.next(count: count) }
+            else { position.reverse.toggle() }
+            changed = Date()
+            taps += 1
+        }
     }
 
     static func progressFile(_ key: String) -> String {

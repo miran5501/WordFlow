@@ -28,10 +28,7 @@ actor Actions {
         guard deck.id.uuidString == deckID, deck.cards.indices.contains(index) else { return }
         var state = try Store.progress(deck, key: key)
         state.position = Position(index: index, reverse: flipped)
-        state.changed = Date()
-        if next { state.position.next(count: deck.cards.count) }
-        else { state.position.reverse.toggle() }
-        state.taps += 1
+        state.record(next: next, count: deck.cards.count)
         try Store.write(state, to: Store.progressFile(key))
     }
 }
