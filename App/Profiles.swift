@@ -79,8 +79,12 @@ struct Design: View {
 
 struct Profiles: View {
     @EnvironmentObject var m: Model
-    @State private var style = Style(), profile = "Ana", name = "", notice = ""
-    @State private var initialized = false, remove = false
+    @State private var style = Style()
+    @State private var profile = "Ana"
+    @State private var name = ""
+    @State private var notice = ""
+    @State private var initialized = false
+    @State private var remove = false
     var body: some View {
         Form {
             Section {

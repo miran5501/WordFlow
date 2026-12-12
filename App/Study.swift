@@ -3,8 +3,12 @@ import SwiftUI
 struct StudySetup: View {
     @EnvironmentObject var m: Model
     @State private var style = Style()
-    @State private var type = 0, limit = 20, direction = 0, custom = "15"
-    @State private var shuffle = true, replace = false
+    @State private var type = 0
+    @State private var limit = 20
+    @State private var direction = 0
+    @State private var custom = "15"
+    @State private var shuffle = true
+    @State private var replace = false
     static let types = ["Kartlar","Çoktan seçmeli","Yazarak","Eşleştirme","Örnek cümle"]
     var body: some View {
         Form {
@@ -73,7 +77,9 @@ struct StudyRoom: View {
     @EnvironmentObject var m: Model
     @Environment(\.scenePhase) var phase
     @AppStorage("autoRead") var autoRead = false
-    @State private var back = false, typed = "", feedback = ""
+    @State private var back = false
+    @State private var typed = ""
+    @State private var feedback = ""
     @State private var options = [String]()
     @State private var started: Date?
     @State private var exampleIndex = 0

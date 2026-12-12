@@ -2,10 +2,13 @@ import SwiftUI
 
 struct Vocabulary: View {
     @EnvironmentObject var m: Model
-    @State private var query = "", list = "", target = ""
+    @State private var query = ""
+    @State private var list = ""
     @State private var order = 0
     @State private var editor: Word?
-    @State private var bulk = false, confirm = false, importing = false
+    @State private var bulk = false
+    @State private var confirm = false
+    @State private var importing = false
     @State private var selection: Set<UUID> = []
     var filtered: [Word] {
         Style(list: list, order: order).selected(m.db.words).filter { w in
@@ -105,7 +108,9 @@ struct Vocabulary: View {
 
 struct ListManager: View {
     @EnvironmentObject var m: Model
-    @State private var name = "", old = "", removal = ""
+    @State private var name = ""
+    @State private var old = ""
+    @State private var removal = ""
     @State private var confirm = false
     var body: some View {
         Form {

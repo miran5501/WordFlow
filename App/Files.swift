@@ -10,11 +10,15 @@ func readFile(_ url: URL) throws -> Data {
 struct ImportView: View {
     @EnvironmentObject var m: Model
     @Environment(\.dismiss) var dismiss
-    @State private var input = "", list = ""
-    @State private var picker = false, busy = false
-    @State private var separator = 0, policy = 0
+    @State private var input = ""
+    @State private var list = ""
+    @State private var picker = false
+    @State private var busy = false
+    @State private var separator = 0
+    @State private var policy = 0
     @State private var table = TableHolder()
-    @State private var preview: [Word] = [], errors: [Int] = []
+    @State private var preview: [Word] = []
+    @State private var errors: [Int] = []
     @State private var duplicates = 0
     struct TableHolder { var value: Table? }
 
@@ -134,11 +138,14 @@ struct ExportFile: FileDocument {
 
 struct Backups: View {
     @EnvironmentObject var m: Model
-    @State private var list = "", name = ""
+    @State private var list = ""
+    @State private var name = ""
     @State private var format = 0
     @State private var document: ExportFile?
     @State private var type: UTType = .json
-    @State private var exporting = false, restoring = false, confirm = false
+    @State private var exporting = false
+    @State private var restoring = false
+    @State private var confirm = false
     @State private var pending: Library?
     var body: some View {
         Form {

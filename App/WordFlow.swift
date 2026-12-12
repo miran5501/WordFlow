@@ -21,7 +21,7 @@ final class Model: ObservableObject {
     @discardableResult
     func change(_ edit: @escaping (inout Library) throws -> Void) -> Bool {
         do {
-            db = try Disk.update(edit)
+            db = try Disk.update(file: "library.json", edit)
             pendingReload?.cancel()
             pendingReload = Task {
                 try? await Task.sleep(for: .milliseconds(450))
