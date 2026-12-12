@@ -16,12 +16,15 @@ jobs:
       - name: Test
         run: |
           xcodebuild -version
-          swift test --xunit-output results.xml
+          set -o pipefail
+          swift test 2>&1 | tee results.txt
+          grep -Eq "Executed [1-9][0-9]* tests?, with 0 failures" results.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Swift-Test-Results
-          path: results.xml
+          path: results.txt
+          if-no-files-found: error
       - name: XcodeGen
         run: |
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
