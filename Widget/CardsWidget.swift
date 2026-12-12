@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AppIntents
 import WidgetKit
 
@@ -14,13 +15,18 @@ struct ChangeCard: AppIntent {
     static var openAppWhenRun: Bool = false
     @Parameter(title: "İşlem") var operation: Int
     @Parameter(title: "Kart") var payload: String
+    @Parameter(title: "Devam konumu") var continuation: Int?
     init() {}
-    init(_ action: Int,_ data: String) { operation = action; payload = data }
+    init(_ action: Int,_ data: String, next: Int? = nil) {
+        operation = action
+        payload = data
+        continuation = next
+    }
     func perform() async throws -> some IntentResult {
         let action = try JSONDecoder().decode(WidgetAction.self, from: Data(payload.utf8))
         guard action.token.isEmpty || (action.token.count == 64 && action.token.allSatisfy(\.isHexDigit)),
               (0...6).contains(operation) else { throw FlowError("Geçersiz işlem.") }
-        _ = try Disk.update(file: action.file) { action.apply(operation, to: &$0) }
+        _ = try Disk.update(file: action.file) { action.apply(operation, to: &$0, continuation: continuation) }
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -33,6 +39,7 @@ struct Entry: TimelineEntry {
     var index = 0, count = 1
     var back = false
     var payload = "", label = "WordFlow"
+    var lockOffset = 0
     var issue: String?
 }
 
@@ -68,9 +75,58 @@ struct Provider: AppIntentTimelineProvider {
                 let payload = String(decoding: try JSONEncoder().encode(action), as: UTF8.self)
                 let date = offset == 0 ? now : state.changed.addingTimeInterval(Double(step)*seconds)
                 let title = !raw.isEmpty ? "Elle" : Store.group == nil ? "Yerel" : "Grup"
-                return Entry(date: date, word: word, style: style, index: pos.index, count: words.count, back: pos.reverse, payload: payload, label: title)
+                return Entry(date: date, word: word, style: style, index: pos.index, count: words.count, back: pos.reverse, payload: payload, label: title, lockOffset: step == 0 && state.lastID == word.id ? (state.lockOffset ?? 0) : 0)
             }
         } catch { return [Entry(issue: "Veri okunamadı. Aktarım kodunu veya arşivi kontrol edin.")] }
+    }
+}
+
+private struct LockWord: View {
+    let entry: Entry
+
+    var body: some View {
+        let style = entry.style
+        let mode = style.resolved(entry.word, index: entry.index, compact: true)
+        let reversible = mode != 0 && style.buttons.contains(1)
+        let english = (mode == 2) == entry.back
+        let raw = mode == 0 ? entry.word.en + " · " + entry.word.tr : (english ? entry.word.en : entry.word.tr)
+        let text = raw.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        GeometryReader { box in
+            let layout = layoutFor(text, size: box.size)
+            let page = layout.0
+            let label = VStack(spacing: 0) {
+                ForEach(page.lines.indices, id: \.self) { i in
+                    Text(verbatim: page.lines[i])
+                        .font(.system(size: layout.1, weight: style.bold ? .semibold : .regular))
+                        .lineLimit(1).minimumScaleFactor(0.88)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+            if reversible || page.next != nil || entry.lockOffset > 0 {
+                Button(intent: ChangeCard(1, entry.payload, next: page.next)) { label }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(page.next != nil ? "Devamını göster" : reversible ? "Kartı çevir" : "Başa dön")
+            } else { label }
+        }
+    }
+
+    private func layoutFor(_ text: String, size: CGSize) -> (LockPage, CGFloat) {
+        let upper = min(21, max(13, Int(entry.style.size)))
+        for points in stride(from: upper, through: 12, by: -1) {
+            let font = UIFont.systemFont(ofSize: CGFloat(points), weight: entry.style.bold ? .semibold : .regular)
+            let rows = max(1, min(3, Int((size.height - 1) / ceil(font.lineHeight))))
+            let page = LockPage.make(text, offset: entry.lockOffset, rows: rows) { part in
+                ceil((part as NSString).size(withAttributes: [.font: font]).width) <= size.width - 3
+            }
+            let wholeWords = text.dropFirst(min(text.count, max(0, entry.lockOffset))).trimmingCharacters(in: .whitespaces)
+            if points == 12 || (page.next == nil && page.lines.joined(separator: " ") == wholeWords) {
+                return (page, CGFloat(points))
+            }
+        }
+        return (LockPage(lines: [text], next: nil), 12)
     }
 }
 
@@ -88,12 +144,12 @@ struct Face: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
     }
     var controls: some View {
-        let options = [2,0,3,4,5,6].filter { entry.style.buttons.contains($0) }
+        let options = [2,0,3,4,5,6].filter { entry.style.buttons.contains($0) && (!lock || entry.count > 1 || $0 > 2) }
         return HStack(spacing: 2) {
             ForEach(Array(options.prefix(lock ? 1 : small ? 2 : 6)), id: \.self) { i in
                 Button(intent: ChangeCard(i,entry.payload)) {
                     Image(systemName: i == 6 && entry.word.favorite ? "star.fill" : Style.icons[i])
-                        .frame(maxWidth: lock ? 32 : .infinity, minHeight: small ? 29 : 34)
+                        .frame(minWidth: lock ? 28 : nil, maxWidth: lock ? 28 : .infinity, minHeight: lock ? 40 : small ? 29 : 34)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(Style.controls[i])
             }
@@ -102,22 +158,26 @@ struct Face: View {
     var body: some View {
         Group {
             if let issue = entry.issue { Text(issue).font(.caption) }
-            else {
+            else if lock {
+                HStack(spacing: 0) {
+                    LockWord(entry: entry)
+                    if entry.count > 1 || !entry.style.buttons.isDisjoint(with: [3,4,5,6]) {
+                        controls.fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+            } else {
                 VStack(spacing: 3) {
-                    if !lock && entry.style.counter {
+                    if entry.style.counter {
                         HStack {
                             Text("\(entry.label) · \(entry.index+1)/\(entry.count)")
                             Spacer()
                             if canFlip { Image(systemName: "arrow.triangle.2.circlepath") }
                         }.font(.caption2.bold()).lineLimit(1)
                     }
-                    HStack(spacing: 2) {
-                        if canFlip {
-                            Button(intent: ChangeCard(1,entry.payload)) { content }.buttonStyle(.plain).accessibilityHint("Çevir")
-                        } else { content }
-                        if lock { controls }
-                    }
-                    if !lock { controls }
+                    if canFlip {
+                        Button(intent: ChangeCard(1,entry.payload)) { content }.buttonStyle(.plain).accessibilityHint("Çevir")
+                    } else { content }
+                    controls
                 }
             }
         }

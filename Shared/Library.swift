@@ -120,6 +120,7 @@ struct Cursor: Codable {
     var changed = Date()
     var lastID: UUID?
     var verified = false
+    var lockOffset: Int?
 }
 
 struct Session: Codable {

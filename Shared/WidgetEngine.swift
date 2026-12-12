@@ -40,7 +40,7 @@ struct WidgetAction: Codable {
     var generation: Date
     var file: String { token.isEmpty ? "library.json" : "manual-\(token).json" }
 
-    func apply(_ action: Int, to db: inout Library, now: Date = Date()) {
+    func apply(_ action: Int, to db: inout Library, continuation: Int? = nil, now: Date = Date()) {
         guard let style = db.profiles[profile], style.start == generation,
               let i = db.words.firstIndex(where: { $0.id == id }) else { return }
         let pool = style.selected(db.words)
@@ -49,6 +49,13 @@ struct WidgetAction: Codable {
         state.changed = now
         state.index = current
         state.flipped = back
+        state.lockOffset = nil
+        if action == 1, let continuation, continuation > 0 {
+            state.lockOffset = continuation
+            state.lastID = id
+            db.cursors[profile] = state
+            return
+        }
         state.taps += 1
         let step = action == 0 ? -1 : 1
         let next = pool[(current + pool.count + step) % pool.count].id
