@@ -104,6 +104,7 @@ struct Preferences: View {
     @AppStorage("reminder") var reminder = false
     @AppStorage("remindTime") var time = Date().timeIntervalSince1970
     @State private var status = ""
+    @State private var testName = ""
     var body: some View {
         Form {
             Section {
@@ -141,8 +142,9 @@ struct Preferences: View {
                         let b = Word(en: "River \(code)", tr: "Nehir \(code)", lists: [name])
                         if m.change({ db in
                             db.words += [a,b]; db.lists.append(name); db.profiles[name] = Style(list: name); db.testID = a.id
-                        }) { status = "Widget profil adı · \(name)" }
+                        }) { testName = name }
                     }
+                    if !testName.isEmpty { Text("Widget profil adı · \(testName)").textSelection(.enabled) }
                     Text("Profil adını widget düzenleyicisine yazın. Aktarım boş kalsın. Harbor kartını çevirip sağ oka basın. Widget sekmesinde test profilini seçip sonucu okuyun.")
                 }
             }

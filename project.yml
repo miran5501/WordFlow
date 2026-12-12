@@ -46,8 +46,21 @@ targets:
         CFBundleDisplayName: WordFlow
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  WordFlowUI:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.eserm.wordflow.uitests
+      GENERATE_INFOPLIST_FILE: YES
+      TEST_TARGET_NAME: WordFlow
+    dependencies:
+      - target: WordFlow
 schemes:
   WordFlow:
     build:
       targets:
         WordFlow: all
+    test:
+      targets:
+        - WordFlowUI

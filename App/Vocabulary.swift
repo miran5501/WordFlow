@@ -4,6 +4,7 @@ struct Vocabulary: View {
     @EnvironmentObject var m: Model
     @State private var query = ""
     @State private var list = ""
+    @State private var seed = UInt64.random(in: 1...UInt64.max)
     @State private var order = 0
     @State private var editor: Word?
     @State private var bulk = false
@@ -11,7 +12,7 @@ struct Vocabulary: View {
     @State private var importing = false
     @State private var selection: Set<UUID> = []
     var filtered: [Word] {
-        Style(list: list, order: order).selected(m.db.words).filter { w in
+        Style(list: list, order: order, seed: seed).selected(m.db.words).filter { w in
             query.isEmpty || [w.en,w.tr,w.note,w.kind,w.level,w.example,w.translation].contains { $0.localizedCaseInsensitiveContains(query) }
         }
     }

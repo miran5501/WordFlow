@@ -123,7 +123,7 @@ struct StudyRoom: View {
     func configure(_ s: Session, _ w: Word) {
         back = false; typed = ""; feedback = ""; exampleIndex = 0
         if s.scores[w.id] == nil { m.change { $0.record(w.id, grade: nil) } }
-        if autoRead && (s.type == 0 || s.type == 4 || !s.reverse) { m.say(s.type == 4 ? w.example : w.en) }
+        if autoRead && (s.type == 0 ? ![2,7].contains(s.style.resolved(w, index: s.index, compact: false)) : !s.reverse) { m.say(s.type == 4 ? w.example : w.en) }
         if s.type == 1 {
             var seen = Set<String>()
             var answers = [s.reverse ? w.en : w.tr]
@@ -295,7 +295,7 @@ struct Summary: View {
         List {
             Section("Oturum sonucu") {
                 Text("\(words.count) yanıt · \(session.ids.count - words.count) boş").font(.headline)
-                Text("Eşleştirmede ilk deneme sayılır.").font(.footnote)
+                if session.type == 3 { Text("Eşleştirmede ilk deneme sayılır.").font(.footnote) }
             }
             group("Doğru", words.filter { (session.scores[$0.id] ?? 0) > 0 })
             group("Yanlış", words.filter { session.scores[$0.id] == 0 })
