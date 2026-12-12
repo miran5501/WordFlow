@@ -16,7 +16,7 @@ struct Portable: Codable {
     static func install(_ code: String) throws -> String {
         let hash = SHA256.hash(data: Data(code.utf8)).map { String(format: "%02x", $0) }.joined()
         let file = "manual-\(hash).json"
-        if try FileManager.default.fileExists(atPath: Store.file(file).path) { return hash }
+        if try FileManager.default.fileExists(atPath: Disk.url(file).path) { return hash }
         var db = Library()
         if let data = Data(base64Encoded: code), let portable = try? JSONDecoder().decode(Self.self, from: data) {
             db.words = portable.words

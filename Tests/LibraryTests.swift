@@ -95,4 +95,46 @@ final class LibraryTests: XCTestCase {
         let copy = try Disk.update(file: "manual-\(key).json")
         XCTAssertEqual(copy.words.count, db.words.count)
     }
+
+    func testMigrationRollbackAndDelete() throws {
+        defer { try? FileManager.default.removeItem(at: Store.testRoot) }
+        var legacy = Library()
+        legacy.words = [Word(en: "Hello", tr: "Merhaba"),Word(en: "Goodbye", tr: "Hoşça kal")]
+        try Store.write(legacy, to: "library.json")
+        let initial = try Disk.update()
+        XCTAssertEqual(initial.words.map(\.en), ["Hello","Goodbye"])
+        XCTAssertThrowsError(try Disk.update { db in
+            db.words.removeAll()
+            throw FlowError("İptal")
+        })
+        XCTAssertEqual(try Disk.update().words.count, 2)
+        _ = try Disk.update { db in
+            db.words.removeFirst()
+            db.words[0].note = "Deneme"
+        }
+        _ = try Disk.update(file: "separate.json")
+        let reopened = try Disk.update()
+        XCTAssertEqual(reopened.words.count, 1)
+        XCTAssertEqual(reopened.words.first?.note, "Deneme")
+        XCTAssertEqual(reopened.words.first?.id, legacy.words.last?.id)
+    }
+
+    func testAllWidgetActionsAndFilters() throws {
+        var db = Library()
+        db.words = [Word(en: "Welcome", tr: "Hoş geldin"),Word(en: "Goodbye", tr: "Hoşça kal")]
+        let style = try XCTUnwrap(db.profiles["Ana"])
+        let action = WidgetAction(profile: "Ana", token: "", id: db.words[0].id, index: 0, back: false, generation: style.start)
+        let payload = try JSONEncoder().encode(action)
+        let a = try JSONDecoder().decode(WidgetAction.self,from: payload)
+        a.apply(6, to: &db)
+        XCTAssertTrue(db.words[0].favorite)
+        a.apply(3, to: &db)
+        XCTAssertTrue(db.words[0].learned)
+        a.apply(4, to: &db)
+        XCTAssertEqual(db.words[0].wrong,1)
+        a.apply(5, to: &db)
+        XCTAssertEqual(Style(order: 7).selected(db.words).count,1)
+        a.apply(0, to: &db)
+        XCTAssertEqual(db.cursors["Ana"]?.index,1)
+    }
 }

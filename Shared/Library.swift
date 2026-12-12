@@ -1,5 +1,5 @@
 import Foundation
-import Darwin
+
 
 extension String {
     var clean: String { trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -9,7 +9,7 @@ extension String {
     var lines: [String] { components(separatedBy: "\n").map(\.clean).filter { !$0.isEmpty } }
 }
 
-struct Word: Codable, Identifiable {
+struct Word: Codable, Identifiable, Equatable {
     var id = UUID()
     var en = "", tr = "", example = "", translation = "", kind = "", level = "", note = ""
     var lists: Set<String> = []
@@ -190,13 +190,16 @@ struct Library: Codable {
 
     func validate() throws {
         let ids = Set(words.map(\.id))
+        let validLists = Set(lists)
         guard version == 1, ids.count == words.count, !lists.isEmpty, Set(lists).count == lists.count,
               lists.allSatisfy({ !$0.clean.isEmpty }), profiles["Ana"] != nil,
-              words.allSatisfy({ !$0.en.clean.isEmpty && !$0.tr.clean.isEmpty && $0.lists.isSubset(of: Set(lists)) }),
+              words.allSatisfy({ !$0.en.clean.isEmpty && !$0.tr.clean.isEmpty && $0.lists.isSubset(of: validLists) }),
               profiles.values.allSatisfy({ (0...9).contains($0.mode) && (0...7).contains($0.order) && Style.times.contains($0.minutes) && (12...40).contains($0.size) }),
-              cursors.values.allSatisfy({ $0.index >= 0 && $0.taps >= 0 }) else { throw FlowError("Yedek geçersiz veya farklı bir sürüme ait.") }
+              words.allSatisfy({ (0...1_000_000_000).contains($0.shown) && (0...1_000_000_000).contains($0.right) && (0...1_000_000_000).contains($0.wrong) }),
+              history.values.allSatisfy({ (0...1_000_000_000).contains($0.seconds) && (0...1_000_000_000).contains($0.right) && (0...1_000_000_000).contains($0.wrong) }),
+              cursors.values.allSatisfy({ $0.index >= 0 && (0...1_000_000_000).contains($0.taps) }) else { throw FlowError("Yedek geçersiz veya farklı bir sürüme ait.") }
         if let s = session {
-            guard (0...4).contains(s.type), s.ids.indices.contains(s.index), Set(s.ids).count == s.ids.count else { throw FlowError("Oturum kaydı geçersiz.") }
+            guard (0...4).contains(s.type), s.ids.indices.contains(s.index), Set(s.ids).count == s.ids.count, Set(s.ids).isSubset(of: ids), s.scores.values.allSatisfy({ (0...3).contains($0) }) else { throw FlowError("Oturum kaydı geçersiz.") }
         }
     }
 }
@@ -205,21 +208,4 @@ struct FlowError: LocalizedError {
     let message: String
     init(_ text: String) { message = text }
     var errorDescription: String? { message }
-}
-
-// Both targets serialize read-modify-write operations on a separate, stable lock file.
-enum Disk {
-    static func update(file: String = "library.json", _ edit: ((inout Library) throws -> Void)? = nil) throws -> Library {
-        let url = try Store.file(file)
-        let fd = open(try Store.file("library.lock").path, O_CREAT | O_RDWR, 0o600)
-        guard fd >= 0 else { throw FlowError("Kayıt kilidi açılamadı.") }
-        defer { close(fd) }
-        guard flock(fd, LOCK_EX) == 0 else { throw FlowError("Kayıt şu an kullanımda.") }
-        defer { flock(fd, LOCK_UN) }
-        let exists = FileManager.default.fileExists(atPath: url.path)
-        var db = try exists ? JSONDecoder().decode(Library.self, from: Data(contentsOf: url)) : Library.initial()
-        if let edit { try edit(&db); db.revision = UUID() }
-        if !exists || edit != nil { try Store.write(db, to: file) }
-        return db
-    }
 }

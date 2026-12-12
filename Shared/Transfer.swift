@@ -24,7 +24,13 @@ struct Table {
         } else {
             while source.hasPrefix("#"), let n = source.firstIndex(of: "\n") { source.removeSubrange(...n) }
             let first = String(source.prefix { $0 != "\n" })
-            let delimiter = separator ?? (first.contains("\t") ? "\t" : (first.contains(";") ? ";" : ","))
+            var inside = false
+            var candidates: [Character] = []
+            for character in first {
+                if character == "\"" { inside.toggle() }
+                if !inside && ",;\t".contains(character) { candidates.append(character) }
+            }
+            let delimiter = separator ?? (candidates.contains("\t") ? "\t" : candidates.first ?? ",")
             var fields = [String](), field = ""
             var quoted = false, closed = false
             for c in source + "\n" {

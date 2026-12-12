@@ -104,9 +104,9 @@ struct StudyRoom: View {
                 }
             }
         }
-        .onAppear { started = Date() }
+        .onAppear { if m.db.session?.finished == false { started = Date() } }
         .onChange(of: phase) { _,state in
-            if state == .active { started = Date() } else { saveTime() }
+            if state == .active && m.db.session?.finished == false { started = Date() } else { saveTime() }
         }
         .onChange(of: m.db.session?.finished) { _,done in if done == true { saveTime() } }
         .onDisappear { saveTime(); m.stop() }
@@ -253,7 +253,7 @@ struct MatchBoard: View {
     @State private var message = ""
     var body: some View {
         let batch = Array(s.ids.filter { s.scores[$0] == nil }.prefix(5))
-        let words = m.db.words.filter { batch.contains($0.id) }
+        let words = m.db.words.filter { batch.contains($0.id) }.sorted { $0.id.uuidString > $1.id.uuidString }
         ScrollView {
             VStack(spacing: 16) {
                 Text("Eşleştir · \(s.scores.count)/\(s.ids.count)").font(.title2.bold())
@@ -263,13 +263,19 @@ struct MatchBoard: View {
                         Button { selected = w.id } label: { Text(w.en).frame(maxWidth: .infinity, minHeight: 52) }
                             .buttonStyle(.borderedProminent).tint(selected == w.id ? .indigo : .teal)
                     } }
-                    VStack { ForEach(words.sorted { $0.id.uuidString < $1.id.uuidString }) { w in
+                    VStack { ForEach(alternatives(words)) { w in
                         Button { match(w, words) } label: { Text(w.tr).frame(maxWidth: .infinity, minHeight: 52) }
                             .buttonStyle(.bordered).disabled(selected == nil)
                     } }
                 }
             }.padding()
         }
+    }
+    func alternatives(_ words: [Word]) -> [Word] {
+        var random = StableRandom(state: s.style.seed)
+        var result = words.shuffled(using: &random)
+        if words.count > 1 && result == words { let first = result.removeFirst(); result.append(first) }
+        return result
     }
     func match(_ target: Word,_ words: [Word]) {
         guard let word = words.first(where: { $0.id == selected }) else { return }

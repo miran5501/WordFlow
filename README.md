@@ -1,6 +1,6 @@
-# WordFlow · iOS 17+ teknik prototipi
+# WordFlow · iOS 17+
 
-Windows üzerinde kaynaklar hazırlandı. İlk sürümün Swift testleri ve IPA derlemeleri geçti. İmzalama ve iPhone testi bekliyor. Bu sürümün amacı kişisel hesapla çalışan bir kurulum ve veri yolu seçmek. Gerçek kelime arşivinizi henüz yüklemeyin.
+SwiftUI ve WidgetKit ile çevrimdışı İngilizce çalışın. Uygulama sunucu kullanmaz. iPhone imzası ve iki süreç arasında paylaşım cihaz testi gerektirir. İlk denemede örnek verilerle başlayın.
 
 ## Ne biliyoruz?
 
@@ -19,8 +19,8 @@ Mevcut WordFlow deposu zaten oluşturuldu. Yeni depo açmıyorsanız ilk üç ad
 2. Proje dizininde PowerShell açın. Git deposu main dalıyla başlatıldı. Aşağıdaki KULLANICI bölümünü değiştirin. Git kimliği istenirse kendi adınızı ve GitHub gizli e-posta adresinizi git config user.name ve git config user.email ile tanımlayın.
 
 ~~~powershell
-git add -- App Shared Widget Tests .github .gitattributes .gitignore Package.swift Probe.entitlements README.md build.sh project.yml
-git commit -m "WordFlow iOS prototipi"
+git add -- App Shared Widget Tests UITests .github .gitattributes .gitignore Package.swift Probe.entitlements README.md build.sh project.yml
+git commit -m "WordFlow iOS"
 git remote add origin https://github.com/KULLANICI/WordFlow.git
 git push -u origin main
 ~~~
@@ -40,35 +40,47 @@ git push -u origin main
 
 ## Cihaz kabul testi
 
-1. Basic'i açın. Ana ekrana uzun basıp widget galerisinden WordFlow'u ekleyin. Küçük, orta, büyük ve kilit ekranında dikdörtgen aileyi deneyin. Görünmüyorsa uygulamayı bir kez çalıştırın, uzantının tutulduğunu ve App ID kotasını kontrol edin. Gerekirse telefonu yeniden başlatın.
-2. Kartta Identify → Çevir → Belirlemek, tespit etmek → sağ ok → Occur beklenir. Uygulama açılmamalı. Uygulamayı kapatıp tekrarlayın. Ayrı depolar durumunda uygulamadaki düzenleme widget'a kendiliğinden gitmez.
-3. Uygulamada aşağıdaki iki satırı kaydedin. İlk kartı kopyalayın. Ana ekranda widget'a uzun basın → Widget'ı Düzenle → Kart alanına yapıştırın. Çevir ile Türkçe karşılığını kontrol edin. Bu yalnızca manuel aktarım testidir.
+1. Basic sürümünü açın. Ana ekrana uzun basıp widget galerisinden WordFlow’u ekleyin. Küçük, orta, büyük ve kilit ekranı dikdörtgenini deneyin. Widget görünmüyorsa uzantının korunduğunu ve App ID kotasını kontrol edin. Kilit ekranında kilidi açmak gerekebilir.
+2. Kart metnine dokununca Identify → Belirlemek, tespit etmek geçişini, sağ okla Occur kelimesini görün. Uygulama açılmamalı. Basic sürümünde iki ayrı depo vardır. Ana uygulamadaki değişiklikler widget’a kendiliğinden gitmez.
+3. Elle deneme için widget’a uzun basın → Widget’ı Düzenle → Aktarım alanına Harbor,Liman yazın. Çoklu kart ve renkler için uygulamada Widget sekmesinde küçük bir liste seçip Aktarım kodunu kopyala seçeneğini kullanın. Kod bir içerik kopyasıdır, şifreli değildir. iOS metin alanı uzun kodları reddedebilir. Kod kullanılırken Profil alanı dikkate alınmaz. Yeni kopya eski kodla yapılan çalışmayı birleştirmez.
+4. Ayarlar → Dışa aktarma ve yedekleme bölümünden tam yedek alın. Group sürümünü aynı hesapla ve uzantıyı koruyarak yükleyin. Kimlikler aynı olduğu için Basic’in yerini alabilir. Widget’ı kaldırıp yeniden ekleyin. İmzalama reddedilirse hata mesajını kaydedip Basic’e dönün.
+5. Group’ta Ayarlar → Benzersiz test profili oluştur seçeneğine dokunun. Oluşan Test XXXXX adını widget düzenleyicisindeki Profil alanına aynen yazın. Aktarım boş kalsın. Grup etiketi ve Harbor kodunu kontrol edin. Kart metnine bir kez dokunun. Aynı kodla Liman görününce sağ oka bir kez basın.
+6. Uygulama → Widget → oluşturduğunuz test profili → Widget sonucunu oku. İki işlem, River ve aynı kod ile yanıt işareti beklenir. Sadece dizinin bulunması yeterli değildir. Uçak modunda yeni bir test profiliyle tekrar edin.
+7. Kilit ekranına uzun basıp Özelleştir → Kilit Ekranı → Widget Ekle adımlarını kullanın. Yeniden başlatıp kilidi açtıktan ve imza yeniledikten sonra son kartı ve sayacı kontrol edin.
+
+## Kelimeler ve dosyalar
+
+- Kelimeler → Listeleri yönet ile liste ekleyin. Adına dokunarak yeniden adlandırın. Sola kaydırarak silin. Son liste korunur. Liste silinince kelimeler Tümü bölümünde kalır.
+- Artı işaretiyle kelime ekleyin. Birden çok anlam için virgül veya yeni satır kullanın. Örnekleri iki dilde aynı satır sırasıyla yazın. Kelimeye dokunarak düzenleyin. Seç ile toplu kopyalama, taşıma, favori ve silme işlemleri yapılır. Tümü görünümünde taşıma tüm eski üyelikleri kaldırır.
+- Aşağı ok simgesiyle UTF-8 metni panodan veya Dosyalar’dan alın. TXT ve Anki için sekmeli metin kullanın. Anki paketleri ve medya desteklenmez. Dosyalar’ın birlikte aç menüsünde WordFlow görünürse uygulamayla açabilirsiniz. JSON bir nesne dizisi olmalı. Tam yedek ayrı ekrandan geri yüklenir.
 
 ~~~csv
-Harbor72,Liman72
-River73,Nehir73
+english,turkish,example_en,example_tr,type,level,note
+Identify,"Belirlemek, tespit etmek",We need to identify the problem.,Sorunu belirlememiz gerekiyor.,verb,B2,
+Occur,Meydana gelmek,Errors may occur unexpectedly.,Hatalar beklenmedik şekilde meydana gelebilir.,verb,B1,
 ~~~
 
-4. Group IPA'yı aynı hesapla ve uzantıyı koruyarak kurun. Paket kimlikleri aynıdır, önceki sürümün yerini alabilir. Widget'ı kaldırıp yeniden ekleyin, Kart alanı boş kalsın. İmzalama reddedilirse hatayı kaydedin ve Basic'e dönün.
-5. Uygulama grup dizini bulduysa “Benzersiz test destesi hazırla” düğmesini kullanıp onaylayın. İlerleme adı ve Kart boş, otomatik geçiş kapalı olsun. Widget'ta Grup etiketi ve yeni ilk kelime görünmeli. Çevir ve sonraki düğmelerine birer kez basın. Uygulamaya dönüp Widget sonucunu oku seçin. Aynı kodla River, işlem sayısı 2 ve widget yanıtı alındı mesajı görünmeli. Sadece grup dizininin bulunması veya örnek kartın görünmesi yeterli kanıt değildir.
-6. Uçak modunda yeniden deneyin. Telefonu yeniden başlatıp kilidi açtıktan ve AltStore imzasını yeniledikten sonra verinin kaldığını kontrol edin. Sonuçları iOS ve AltStore sürümü, paket adı, galeri, çevirme, ileri ve geri aktarım olarak kaydedin. Hesap bilgilerinizi paylaşmayın.
+- Sütunları bul → başlık durumunu ve eşleştirmeyi kontrol et → Önizle. İlk iki alan zorunlu. Eşlenmeyen alanlar alınmaz. Tırnak hataları işlemi durdurur. Eksik zorunlu alan ve fazla sütun hatalarında kayıt numaralarını inceleyin. Gerekirse ayırıcıyı elle seçin.
+- Listeyi ve tekrar politikasını seçin. Aynı İngilizce ifade için Atla mevcut kaydı korur. Güncelle ilk eşleşmenin anlamını ve dolu alanlarını değiştirir, hedef listeye ekler ve geçmişi korur. Yeniden ekle bağımsız kayıt açar.
+- Ayarlar → Dışa aktarma ve yedekleme → Dışa aktar ile kelime verisi CSV, sekmeli TXT veya JSON biçiminde çıkar. Tam yedek tüm listeleri, zamanlamayı, ilerlemeyi, oturumu, istatistikleri ve uygulamadaki widget profillerini saklar. Basic’in ayrı widget alanı ve cihaza özgü ayarlar dahil değildir. Yedeği uygulama klasörü dışında tutun. Geri yükleme tüm kütüphaneyi değiştirir. Bir önceki kopyaya aynı ekrandan dönebilirsiniz.
 
-## Kapsam ve kararlar
+## Çalışma
 
-Uygulama destenin, uzantı ilerleme dosyasının tek yazarıdır. Yerel JSON dosyaları atomik yazılır. Yeni UUID eski sayacı geçersiz kılar. Grup adı için yalnızca bu projeye ait adaylar denenir. Profilde metin araması bir uyumluluk denemesidir, yetki sağlamaz. Cihaz testinde İlerleme adı boş ve otomatik ilerleme kapalı kalsın. Uygulama yalnızca bu varsayılan sayacı okur. Ayrı ilerleme için widget ayarlarında farklı adlar verin. Aynı ayarlardaki widget’lar aynı sayacı kullanır. Otomatik modda 30 dakikalık geçişler planlanır, dokununca süre yeniden başlar. Tek kartta zamanlama çalışmaz.
+Ana Sayfa günlük hedef, yedi günlük grafik ve bekleyen tekrarları gösterir. Çalış sekmesinde liste, seçim, yön, sayı ve modu ayarlayın. Sınırsız seçimi tüm uygun kelimeleri bir turda kullanır. Kartı çevirmek için dokunun, ileri veya geri kaydırın. Her kart oturumda bir kez puanlanır. Kapat ile ara verin. Bitir sonucu gösterir. Yeni oturum eskisinin yerine geçer.
 
-Başlıksız giriş iki sütun ister. Virgüllü karşılıkları çift tırnağa alın. Ek sütunlar ancak english,turkish ile başlayan uygun genişlikte bir başlık varsa atlanır. Onaylı değişiklik bir önceki desteyi yedekler. Geri yükleme kartları getirir ve ilerlemeyi sıfırlar. XCTest tırnak, BOM, Türkçe karakter, ayraç, geçersiz kayıt ve döngüsel seçim davranışını kapsar.
+- Bilemedim 10 dakika, Zor en az 1 gün, Bildim en az 2 gün ve Kolay en az 4 gün sonra tekrar planlar. Aralıklar geçmiş performansla büyür. Kolay veya en az 6 gün aralığa ulaşmak öğrenildi sayılır. Yanlış cevap bu durumu sıfırlar.
+- Çoktan seçmeli sorularda yeterli seçenek yoksa daha az seçenek çıkar. Yazarak çalışmada birden çok karşılık, boşluk ve harf farkı kabul edilir. Eşleştirmede önce İngilizceyi seçin. Örnek cümle çalışması iki dilde örneği olan kartları kullanır.
+- Ayarlar’da İngilizce aksanı, hız ve otomatik okuma seçilebilir. Ses için cihazda ilgili sistem sesi bulunmalı. Seslendirme uygulama içindedir. Günlük yerel hatırlatma için bildirim izni verin.
 
-Cihaz doğrulamasına kadar kapsam bu deneyle sınırlı. Sonraki aşamalar liste ve dosya yönetimi, bağımsız widget ayarları ve otomatik sıralama, ardından tam ekran çalışma, testler, tekrar ve istatistikler. Bunlar bu sürümde bulunmuyor.
+## Widget profilleri
 
-## Güncelleme ve veri koruma
+Widget → profil oluştur → liste, mod, sıra, geçiş süresi, renk, görünür kontroller → Profili kaydet. Yeni kayıtta profil sırası başa döner. Boş profil adı Ana demektir. İlerlemeyi ayırmak için farklı adlar verin. Aynı profili kullanan widget’lar aynı imleci paylaşır. Öğrenme verileri aynı depodaki kelimelere aittir.
 
-1. Prototipte yalnızca deneme verisi kullanın. Değiştirmeden önce metin alanındaki tüm metni kopyalayıp Dosyalar’da bir UTF-8 metin dosyasına veya Notlar’a kaydedin. Geri almak için yapıştırıp kaydı onaylayın. Bu işlem sayacı sıfırlar. Tek yerel yedek sadece bir önceki desteyi tutar.
-2. Mevcut sürüm işlem sayacının taşınabilir yedeğini sunmaz. Test kaydına sayaç ile son kartı elle yazın. Tam çalışma geçmişi ve yedekleme sonraki aşamadadır. Uygulamayı silmek yerel veriyi kaybettirebilir.
-3. Güncellemede aynı Apple hesabı, aynı paket türü ve kimliklerle, uygulamayı silmeden yeni IPA’yı AltStore üzerinden yükleyin. İmzalama değişirse eski kapsayıcıya erişim garanti değildir. Basic ve Group depoları ayrıdır. Yenileme için yeniden yükleme yerine Refresh All kullanın.
-4. İlk USB eşlemesinden sonra kabloyu çıkarın. Özel Wi-Fi ağında AltServer çalışan bilgisayarı açık tutun. iPhone’da Refresh All ile iki uygulamanın süresini kontrol edin. Bulunmazsa USB ile yeniden deneyin. Uygulamanın çalışması çevrimdışı, ücretsiz imza yenilemesi ise Apple erişimi gerektirir.
-5. Kilit ekranına uzun basın, Özelleştir → Kilit Ekranı → Widget Ekle üzerinden WordFlow dikdörtgenini seçin. Kilitliyken kimlik doğrulama istenebilir. Hassas içerik kullanmayın.
+Küçük boyutta iki ek düğme, kilit ekranında bir ek düğme kullanılır. Çevirme kart metnine dokunularak yapılır. Örnekler ve uzun modlar küçük boyutta kelime görünümüne döner. Karışık mod seçilen gösterimleri sırayla kullanır. Otomatik ilerleme 5 dakika ile 1 gün arasında planlanabilir. iOS kesin zaman garantisi vermez. Görüntüleme istatistiği oturum girişlerini ve widget geçiş işlemlerini sayar. iOS’un pasif gösterimleri kesin olarak ölçülemez.
 
-## Test kapsamı
+## Güncelleme ve doğrulama
 
-Swift Package Manager geçici bir dizinde üretimdeki JSON okuma ve yazma kodunu sınar. Test, widget ile aynı süreçte bir işlem dizisini canlandırır. iOS imzalama ve iki ayrı süreç arasındaki erişimi kanıtlamaz. GitHub [çıktı sistemi](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow) IPA dosyalarını süreli saklar. Süre dolarsa iş akışını yeniden çalıştırın. GitHub oturumunuzla indirin. Her iki paketi de aynı anda yüklemeyin.
+- Güncellemeden önce tam yedek alın. Aynı Apple hesabı ve paket kimlikleriyle uygulamayı silmeden güncelleyin. Silme veya farklı imzalama kapsayıcıya erişimi kaybettirebilir. Yenileme için Refresh All kullanın. İlk USB eşlemesinden sonra bilgisayar açık ve AltServer çalışırken aynı özel Wi-Fi üzerinden deneyin. Yenilemede Apple erişimi gerekir.
+- App ve Widget, erişebildikleri depoda SQLite işlemleriyle güncelleme yapar. Liste sırasındaki her kelime ayrı satırda saklanır. Mevcut JSON arşivi ilk açılışta aktarılır. Eski prototipin kartları ilk açılışta alınır. Yapay kelime kotası yoktur. Büyük dosyalarda değişikliklerde sadece farklı satırlar yazılsa da kütüphane belleğe okunduğu için cihaz kaynakları belirleyicidir.
+- Shared içindeki Swift testleri içe aktarma, kayıt, yedek, puanlama, sıralama ve widget işlem zincirini geçici dizinde sınar. UITests simülatörde sekmeleri, hızlı çalışma ve yeniden açılışı dener. GitHub [çıktıları](https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow) süreli tutulur. Başarılı iş akışının özetinden indirin.
+- Windows’ta yerel Xcode veya iOS Simulator yoktur. Bulut derlemesi ve simülatör, AltStore imzasını, WidgetKit galerisini, gerçek cihazdaki App Groups erişimini veya pil kullanımını doğrulamaz.

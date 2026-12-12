@@ -192,11 +192,17 @@ struct EditWord: View {
                     if m.change({ db in
                         if let i = db.words.firstIndex(where: { $0.id == word.id }) {
                             var latest = db.words[i]
+                            if word.learned && !latest.learned {
+                                db.history[Calendar.current.startOfDay(for: Date()), default: Day()].learned.insert(word.id)
+                            }
                             latest.en = word.en; latest.tr = word.tr; latest.example = word.example
                             latest.translation = word.translation; latest.kind = word.kind; latest.level = word.level
                             latest.note = word.note; latest.lists = word.lists; latest.favorite = word.favorite; latest.learned = word.learned
                             db.words[i] = latest
-                        } else { db.words.append(word) }
+                        } else {
+                            db.words.append(word)
+                            if word.learned { db.history[Calendar.current.startOfDay(for: Date()), default: Day()].learned.insert(word.id) }
+                        }
                     }) { dismiss() }
                 }.disabled(word.en.clean.isEmpty || word.tr.clean.isEmpty)
             }
