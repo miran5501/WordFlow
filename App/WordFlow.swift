@@ -1,129 +1,113 @@
 import SwiftUI
 import WidgetKit
+import AVFoundation
+
+@MainActor
+final class Model: ObservableObject {
+    @Published var db = Library()
+    @Published var error: String?
+    @Published var tab = 0
+    @Published var playing = false
+    @Published var incoming: URL?
+    @Published var quickFilter = 0
+    private let voice = AVSpeechSynthesizer()
+    private var pendingReload: Task<Void,Never>?
+
+    func load() {
+        do { db = try Disk.update() }
+        catch { self.error = error.localizedDescription }
+    }
+
+    @discardableResult
+    func change(_ edit: @escaping (inout Library) throws -> Void) -> Bool {
+        do {
+            db = try Disk.update(edit)
+            pendingReload?.cancel()
+            pendingReload = Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                if !Task.isCancelled { WidgetCenter.shared.reloadAllTimelines() }
+            }
+            return true
+        } catch { self.error = error.localizedDescription; return false }
+    }
+
+    func say(_ text: String) {
+        let defaults = UserDefaults.standard
+        let lang = defaults.string(forKey: "voice") ?? "en-US"
+        guard let speaker = AVSpeechSynthesisVoice.speechVoices().first(where: { $0.language == lang }) else {
+            error = "Bu ses cihazda yok. Ayarlar → Erişilebilirlik → Seslendirilen İçerik bölümünden İngilizce sesi indirin."
+            return
+        }
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = speaker
+        let rate = defaults.float(forKey: "rate")
+        utterance.rate = rate == 0 ? 0.47 : rate
+        voice.stopSpeaking(at: .immediate)
+        voice.speak(utterance)
+    }
+    func stop() { voice.stopSpeaking(at: .immediate) }
+}
 
 @main
 struct WordFlow: App {
-    var body: some Scene { WindowGroup { Probe() } }
+    @StateObject private var model = Model()
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("appearance") private var appearance = 0
+    var body: some Scene {
+        WindowGroup {
+            TabView(selection: $model.tab) {
+                NavigationStack { Home() }.tabItem { Label("Ana Sayfa", systemImage: "house.fill") }.tag(0)
+                NavigationStack { Vocabulary() }.tabItem { Label("Kelimeler", systemImage: "books.vertical.fill") }.tag(1)
+                NavigationStack { StudySetup() }.tabItem { Label("Çalış", systemImage: "rectangle.stack.fill") }.tag(2)
+                NavigationStack { Profiles() }.tabItem { Label("Widget", systemImage: "square.grid.2x2.fill") }.tag(3)
+                NavigationStack { Preferences() }.tabItem { Label("Ayarlar", systemImage: "gearshape.fill") }.tag(4)
+            }
+            .tint(.teal)
+            .preferredColorScheme(appearance == 0 ? nil : appearance == 1 ? .light : .dark)
+            .onAppear { model.load() }
+            .onChange(of: phase) { _, state in if state == .active { model.load() } }
+            .onOpenURL { url in model.incoming = url; model.tab = 1 }
+            .fullScreenCover(isPresented: $model.playing) { StudyRoom().flowAlert() }
+            .flowAlert()
+            .environmentObject(model)
+        }
+    }
+}
+struct FailureAlert: ViewModifier {
+    @EnvironmentObject var model: Model
+    func body(content: Content) -> some View {
+        content.alert("WordFlow", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button("Tamam", role: .cancel) {}
+        } message: { Text(model.error ?? "") }
+    }
 }
 
-struct Probe: View {
-    @Environment(\.scenePhase) private var phase
-    @State private var input = ""
-    @State private var status = ""
-    @State private var error: String?
+extension View {
+    func flowAlert() -> some View { modifier(FailureAlert()) }
+}
 
-    @State private var pending: [Card]?
-    @State private var restoring = false
-    @State private var backup: Deck?
-    @State private var loaded = false
-    @FocusState private var editing: Bool
-
+struct Choices: View {
+    let title: String
+    @Binding var value: Int
+    let items: [String]
+    init(_ title: String, _ value: Binding<Int>, _ items: [String]) {
+        self.title = title; _value = value; self.items = items
+    }
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Label("Kelime destem", systemImage: "rectangle.stack.fill")
-                        .font(.title2.bold()).foregroundStyle(.teal)
-                    Text(status).font(.headline)
-                    if let error { Text(error).foregroundStyle(.red) }
-                }
-                Section("Widget bağlantısı") {
-                    Label(Store.group == nil ? "Ayrı depolar" : "Grup dizini bulundu",
-                          systemImage: Store.group == nil ? "internaldrive" : "link")
-                    if Store.group != nil {
-                        Text("Widget’ta Kart ve İlerleme adı boş, otomatik geçiş kapalı olsun. Test destesini kaydedin. Widget’ta aynı kodu görünce Çevir’e, ardından sağ oka dokunun.")
-                            .font(.footnote)
-                        Button("Benzersiz test destesi hazırla") {
-                            let code = String(UUID().uuidString.prefix(6))
-                            restoring = false
-                            pending = [Card(english: "Harbor \(code)", turkish: "Liman \(code)"),
-                                       Card(english: "River \(code)", turkish: "Nehir \(code)")]
-                        }
-                    }
-                    Button("Widget sonucunu oku") { refresh() }
-                }
-                Section {
-                    TextEditor(text: $input)
-                        .frame(minHeight: 140).font(.body.monospaced())
-                        .focused($editing)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
-                    Button("Desteyi kaydet", systemImage: "checkmark.circle") {
-                        editing = false
-                        do {
-                            restoring = false
-                            pending = try CSV.parse(input)
-                        } catch { self.error = error.localizedDescription }
-                    }
-                    if let backup {
-                        Button("Önceki desteyi geri yükle", systemImage: "arrow.uturn.backward") {
-                            restoring = true
-                            pending = backup.cards
-                        }
-                    }
-                } header: { Text("Kelimeler") }
-                footer: {
-                    Text("Her satıra İngilizce,Türkçe yazın. Virgül içeren alanları çift tırnağa alın. Kaydetmek önceki desteyi değiştirir ve sayacı sıfırlar.")
-                }
-                if Store.group == nil {
-                    Section("Elle aktarım") {
-                        Text("Widget’ı Düzenle ekranında Kart alanına tek satır yapıştırın. Sayaç yalnızca widget’ta kalır.")
-                        if let card = try? CSV.parse(input).first {
-                            Button("İlk kartı kopyala") {
-                                UIPasteboard.general.string = CSV.encode([card])
-                            }
-                        }
-                    }
-                }
-            }.navigationTitle("WordFlow")
+        Picker(title, selection: $value) {
+            ForEach(items.indices, id: \.self) { i in Text(items[i]).tag(i) }
         }
-        .tint(.teal)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Bitti") { editing = false }
-            }
-        }
-        .confirmationDialog(restoring ? "Önceki deste geri yüklensin mi?" : "Deste değiştirilsin mi?",
-                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-                            titleVisibility: .visible, presenting: pending) { cards in
-            Button(restoring ? "Geri yükle" : "Değiştir", role: .destructive) { save(cards) }
-            Button("Vazgeç", role: .cancel) {}
-        } message: { cards in
-            Text("\(cards.count) kart kaydedilecek. Mevcut deste tek yedek olarak saklanacak. Önceki yedek, kaydedilmemiş düzenlemeler ve widget ilerlemesi değişecek.")
-        }
-        .onAppear { refresh(load: !loaded) }
-        .onChange(of: phase) { _, value in if value == .active { refresh() } }
     }
+}
 
-    private func save(_ cards: [Card]) {
-        do {
-            let previous = try Store.deck()
-            try Store.write(previous, to: "backup.json")
-            try Store.write(Deck(cards: cards), to: "deck.json")
-            WidgetCenter.shared.reloadAllTimelines()
-            refresh(load: true)
-        } catch { self.error = error.localizedDescription }
-    }
-
-    private func refresh(load: Bool = false) {
-        do {
-            let deck = try Store.deck()
-            let progress = try Store.progress(deck)
-            if load {
-                input = CSV.encode(deck.cards)
-                loaded = true
-                error = nil
-            }
-            backup = try Store.read("backup.json", fallback: Optional<Deck>.none)
-            status = "\(deck.cards.count) kart · \(deck.cards[progress.position.index].english)"
-            if Store.group != nil {
-                status += "\nVarsayılan widget işlem sayısı · \(progress.taps)"
-                if deck.id != Deck.sample.id && progress.completedProbe == true {
-                    status += "\nBu destede widget yanıtı alındı ✓"
-                } else {
-                    status += "\nÇevir → sonraki yanıtı bekleniyor"
-                }
-            }
-        } catch { self.error = error.localizedDescription }
+struct ListPicker: View {
+    @EnvironmentObject var model: Model
+    @Binding var value: String
+    var all = true
+    var body: some View {
+        Picker("Liste", selection: $value) {
+            if all { Text("Tümü").tag("") }
+            ForEach(model.db.lists, id: \.self) { Text($0).tag($0) }
+        }
     }
 }

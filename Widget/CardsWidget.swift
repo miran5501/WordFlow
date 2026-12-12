@@ -1,60 +1,26 @@
-import Foundation
-import CryptoKit
 import SwiftUI
 import AppIntents
 import WidgetKit
 
 struct Options: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "WordFlow ayarları"
-    @Parameter(title: "Kart (İngilizce,Türkçe)")
-    var card: String?
-    @Parameter(title: "İlerleme adı (ayrı takip için farklı ad verin)")
-    var slot: String?
-    @Parameter(title: "30 dakikada bir ilerle", default: false)
-    var automatic: Bool
-
-    func key(for raw: String) -> String {
-        let name = (slot ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.isEmpty && raw.isEmpty && !automatic { return "" }
-        let value = "\(name.utf8.count):\(name):\(automatic):\(raw)"
-        return SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
-    }
-}
-
-actor Actions {
-    static let shared = Actions()
-    func apply(next: Bool, key: String, index: Int, deckID: String, flipped: Bool) throws {
-        let deck = try Store.deck()
-        guard deck.id.uuidString == deckID, deck.cards.indices.contains(index) else { return }
-        var state = try Store.progress(deck, key: key)
-        state.position = Position(index: index, reverse: flipped)
-        state.record(next: next, count: deck.cards.count)
-        try Store.write(state, to: Store.progressFile(key))
-    }
+    @Parameter(title: "Profil (boşsa Ana)") var slot: String?
+    @Parameter(title: "Aktarım (isteğe bağlı kod veya İngilizce,Türkçe)") var card: String?
 }
 
 struct ChangeCard: AppIntent {
-    static var title: LocalizedStringResource = "Kartı değiştir"
+    static var title: LocalizedStringResource = "Kart işlemi"
     static var isDiscoverable: Bool { false }
     static var openAppWhenRun: Bool = false
-    @Parameter(title: "Sonraki") var next: Bool
-
-    @Parameter(title: "Takip") var key: String
-    @Parameter(title: "Sıra") var index: Int
-    @Parameter(title: "Deste") var deckID: String
-    @Parameter(title: "Arka yüz") var flipped: Bool
-
+    @Parameter(title: "İşlem") var operation: Int
+    @Parameter(title: "Kart") var payload: String
     init() {}
-    init(next: Bool, entry: Entry) {
-        self.next = next
-        key = entry.key.isEmpty ? "main" : entry.key
-        index = entry.position.index
-        deckID = entry.deckID
-        flipped = entry.position.reverse
-    }
-
+    init(_ action: Int,_ data: String) { operation = action; payload = data }
     func perform() async throws -> some IntentResult {
-        try await Actions.shared.apply(next: next, key: key == "main" ? "" : key, index: index, deckID: deckID, flipped: flipped)
+        let action = try JSONDecoder().decode(WidgetAction.self, from: Data(payload.utf8))
+        guard action.token.isEmpty || (action.token.count == 64 && action.token.allSatisfy(\.isHexDigit)),
+              (0...6).contains(operation) else { throw FlowError("Geçersiz işlem.") }
+        _ = try Disk.update(file: action.file) { action.apply(operation, to: &$0) }
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
@@ -62,86 +28,101 @@ struct ChangeCard: AppIntent {
 
 struct Entry: TimelineEntry {
     var date = Date()
-    var key = ""
-    var deckID = ""
-    var position = Position()
-    let text: String
-    let caption: String
-    let multiple: Bool
-    var valid = true
+    var word = Word(en: "Identify", tr: "Belirlemek")
+    var style = Style()
+    var index = 0, count = 1
+    var back = false
+    var payload = "", label = "WordFlow"
+    var issue: String?
 }
 
 struct Provider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> Entry {
-        Entry(text: "Identify", caption: "Örnek", multiple: true)
-    }
-
-    func snapshot(for configuration: Options, in context: Context) async -> Entry {
-        entries(configuration)[0]
-    }
-
+    func placeholder(in context: Context) -> Entry { Entry() }
+    func snapshot(for configuration: Options, in context: Context) async -> Entry { items(configuration)[0] }
     func timeline(for configuration: Options, in context: Context) async -> Timeline<Entry> {
-        let items = entries(configuration)
-        return Timeline(entries: items, policy: items.count > 1 ? .atEnd : .never)
+        let entries = items(configuration)
+        return Timeline(entries: entries, policy: entries.count > 1 ? .atEnd : .after(Date().addingTimeInterval(3600)))
     }
-
-    private func entries(_ config: Options) -> [Entry] {
+    func items(_ config: Options) -> [Entry] {
         do {
-            let deck = try Store.deck()
-            let raw = (config.card ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let manual = !raw.isEmpty
-            let cards = manual ? try CSV.parse(raw) : deck.cards
-            if manual && cards.count != 1 { throw CSV.Issue.invalid(2) }
-            let key = config.key(for: raw)
-            let state = try Store.progress(deck, key: key)
-            let label = manual ? "Elle" : (Store.group == nil ? "Yerel" : "Grup")
-            let timed = config.automatic && cards.count > 1
+            let raw = (config.card ?? "").clean
+            let token = raw.isEmpty ? "" : try Portable.install(raw)
+            let name = (config.slot ?? "").clean
+            let profile = name.isEmpty || !token.isEmpty ? "Ana" : name
+            let db = try Disk.update(file: token.isEmpty ? "library.json" : "manual-\(token).json")
+            guard let style = db.profiles[profile] else { return [Entry(issue: "Profil bulunamadı. Profili veya aktarım kodunu kontrol edin.")] }
+            let words = style.selected(db.words)
+            guard !words.isEmpty else { return [Entry(issue: "Bu filtrede kart yok.")] }
+            let state = db.cursors[profile] ?? Cursor(changed: style.start)
             let now = Date()
-            let anchor = state.changed ?? deck.created ?? Date(timeIntervalSince1970: 0)
-            let elapsed = timed ? max(0, Int(now.timeIntervalSince(anchor) / 1800)) : 0
-            return (0..<(timed ? 49 : 1)).map { offset in
-                let steps = elapsed + offset
-                let date = offset == 0 ? now : anchor.addingTimeInterval(Double(steps) * 1800)
-                let pos = state.position.advanced(by: steps, count: cards.count)
-                let card = cards[pos.index]
-                let caption = "\(label) · \(state.taps)" + (timed ? " · 30 dk" : "")
-                return Entry(date: date, key: key, deckID: deck.id.uuidString, position: pos,
-                             text: pos.reverse ? card.turkish : card.english,
-                             caption: caption, multiple: cards.count > 1)
+            let seconds = Double(style.minutes)*60
+            let timed = seconds > 0 && words.count > 1
+            let elapsed = timed ? Int(min(1e9, max(0,now.timeIntervalSince(state.changed)/seconds))) : 0
+            let size = timed ? min(48,max(2,Int(86400/seconds))) : 1
+            let start = Position(index: state.index % words.count, reverse: state.flipped)
+            return try (0..<size).map { offset in
+                let step = elapsed + offset
+                let pos = start.advanced(by: step, count: words.count)
+                let word = words[pos.index]
+                let action = WidgetAction(profile: profile, token: token, id: word.id, index: pos.index, back: pos.reverse, generation: style.start)
+                let payload = String(decoding: try JSONEncoder().encode(action), as: UTF8.self)
+                let date = offset == 0 ? now : state.changed.addingTimeInterval(Double(step)*seconds)
+                let title = !raw.isEmpty ? "Elle" : Store.group == nil ? "Yerel" : "Grup"
+                return Entry(date: date, word: word, style: style, index: pos.index, count: words.count, back: pos.reverse, payload: payload, label: title)
             }
-        } catch {
-            return [Entry(text: "Kartı kontrol edin", caption: "Veri okunamadı", multiple: false, valid: false)]
-        }
+        } catch { return [Entry(issue: "Veri okunamadı. Aktarım kodunu veya arşivi kontrol edin.")] }
     }
 }
 
 struct Face: View {
     @Environment(\.widgetFamily) var family
     let entry: Entry
-
+    var lock: Bool { family == .accessoryRectangular }
+    var small: Bool { lock || family == .systemSmall }
+    var canFlip: Bool {
+        let mode = entry.style.resolved(entry.word, index: entry.index, compact: small)
+        return ![0,3,8].contains(mode) && entry.style.buttons.contains(1)
+    }
+    var content: some View {
+        CardFace(word: entry.word, style: entry.style, index: entry.index, back: entry.back, compact: small)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+    }
+    var controls: some View {
+        let options = [2,0,3,4,5,6].filter { entry.style.buttons.contains($0) }
+        return HStack(spacing: 2) {
+            ForEach(Array(options.prefix(lock ? 1 : small ? 2 : 6)), id: \.self) { i in
+                Button(intent: ChangeCard(i,entry.payload)) {
+                    Image(systemName: i == 6 && entry.word.favorite ? "star.fill" : Style.icons[i])
+                        .frame(maxWidth: lock ? 32 : .infinity, minHeight: small ? 29 : 34)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(Style.controls[i])
+            }
+        }
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if family != .accessoryRectangular {
-                Text(entry.caption).font(.caption.bold()).foregroundStyle(.secondary)
-            }
-            HStack {
-                if entry.valid {
-                    Button(intent: ChangeCard(next: false, entry: entry)) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.text).font(family == .accessoryRectangular ? .headline : .title3.bold())
-                                .minimumScaleFactor(0.75).lineLimit(3)
-                            Label("Çevir", systemImage: "arrow.triangle.2.circlepath").font(.caption)
-                        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    if entry.multiple {
-                        Button(intent: ChangeCard(next: true, entry: entry)) {
-                            Image(systemName: "chevron.right").frame(width: 36, height: 44)
-                        }.accessibilityLabel("Sonraki")
+        Group {
+            if let issue = entry.issue { Text(issue).font(.caption) }
+            else {
+                VStack(spacing: 3) {
+                    if !lock && entry.style.counter {
+                        HStack {
+                            Text("\(entry.label) · \(entry.index+1)/\(entry.count)")
+                            Spacer()
+                            if canFlip { Image(systemName: "arrow.triangle.2.circlepath") }
+                        }.font(.caption2.bold()).lineLimit(1)
                     }
-                } else { Text(entry.text).font(.caption) }
+                    HStack(spacing: 2) {
+                        if canFlip {
+                            Button(intent: ChangeCard(1,entry.payload)) { content }.buttonStyle(.plain).accessibilityHint("Çevir")
+                        } else { content }
+                        if lock { controls }
+                    }
+                    if !lock { controls }
+                }
             }
-        }.containerBackground(for: .widget) { Color.teal.opacity(0.13) }
+        }
+        .foregroundStyle(entry.style.ink)
+        .containerBackground(for: .widget) { entry.style.paper }
     }
 }
 
@@ -152,7 +133,7 @@ struct CardsWidget: Widget {
             Face(entry: $0)
         }
         .configurationDisplayName("WordFlow")
-        .description("Dokunarak anlamı gösterin.")
+        .description("Kartlara dokunarak çalışın.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }

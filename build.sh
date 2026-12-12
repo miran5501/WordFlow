@@ -7,10 +7,11 @@ case "$variant" in
   *) exit 2 ;;
 esac
 dir="$PWD/Derived/$variant"
+trap 'grep -E "error:" build.log | head -30 | sed "s/^/::error::/" || true' ERR
 xcodebuild -project WordFlow.xcodeproj -scheme WordFlow -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$dir" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-  SWIFT_ACTIVE_COMPILATION_CONDITIONS="$flag" build
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS="$flag" build 2>&1 | tee build.log
 mkdir -p "$dir/Payload"
 app="$dir/Payload/WordFlow.app"
 ditto "$dir/Build/Products/Release-iphoneos/WordFlow.app" "$app"

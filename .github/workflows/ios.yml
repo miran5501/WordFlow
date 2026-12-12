@@ -15,6 +15,7 @@ jobs:
             python3 -c 'import sys,re; rows=re.findall(r"<tr\b.*?</tr>",sys.stdin.read(),re.S|re.I); print("\n".join(r for r in rows if re.search("App groups|ADP|Game Center|Apple Pay",r,re.I)))'
       - name: Test
         run: |
+          trap 'grep -E "error:|failed:" results.txt | head -30 | sed "s/^/::error::/" || true' ERR
           xcodebuild -version
           set -o pipefail
           swift test 2>&1 | tee results.txt

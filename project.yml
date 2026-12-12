@@ -6,8 +6,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "0.1"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "4"
     DEVELOPMENT_LANGUAGE: tr
 targets:
   WordFlow:
@@ -21,6 +21,12 @@ targets:
       path: Generated/App.plist
       properties:
         CFBundleDisplayName: WordFlow
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: WordFlow
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.plain-text, public.comma-separated-values-text, public.tab-separated-values-text, public.json]
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
