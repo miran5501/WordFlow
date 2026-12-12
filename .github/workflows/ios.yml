@@ -1,0 +1,37 @@
+name: WordFlow iOS
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple yetenek tablosunun ham satırları
+        continue-on-error: true
+        run: |
+          curl -fsSL --max-time 20 https://developer.apple.com/help/account/reference/supported-capabilities-ios/ |
+            python3 -c 'import sys,re; rows=re.findall(r"<tr\b.*?</tr>",sys.stdin.read(),re.S|re.I); print("\n".join(r for r in rows if re.search("App groups|ADP|Game Center|Apple Pay",r,re.I)))'
+      - name: Test
+        run: |
+          xcodebuild -version
+          swift test
+      - name: XcodeGen
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+      - name: Temel paket
+        run: bash build.sh Basic
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordFlow-Basic
+          path: WordFlow-Basic.ipa
+          if-no-files-found: error
+      - name: Deneysel grup paketi
+        run: bash build.sh Group
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordFlow-Group
+          path: WordFlow-Group.ipa
+          if-no-files-found: error

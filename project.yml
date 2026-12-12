@@ -1,0 +1,46 @@
+name: WordFlow
+options:
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_LANGUAGE: tr
+targets:
+  WordFlow:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.eserm.wordflow
+    info:
+      path: Generated/App.plist
+      properties:
+        CFBundleDisplayName: WordFlow
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    dependencies:
+      - target: Cards
+        embed: true
+  Cards:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.eserm.wordflow.cards
+      APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/Widget.plist
+      properties:
+        CFBundleDisplayName: WordFlow
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  WordFlow:
+    build:
+      targets:
+        WordFlow: all

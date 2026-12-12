@@ -1,0 +1,9 @@
+Generated/
+*.xcodeproj/
+.build/
+Derived/
+Payload/
+*.ipa
+*.mobileprovision
+*.p12
+.DS_Store
