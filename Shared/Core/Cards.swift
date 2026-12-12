@@ -23,13 +23,22 @@ enum CSV {
         case empty
         var errorDescription: String? {
             switch self {
-            case .invalid(let n): return "\(n). kayıtta tırnakları ve iki zorunlu alanı kontrol edin."
+            case .invalid(let n): return "\(n). kayıtta iki alanı kontrol edin. Virgüllü anlamları çift tırnak içine alın."
             case .empty: return "En az bir kelime girin."
             }
         }
     }
 
-    // The probe consumes two columns. Ignore additional fields after parsing quotes.
+    static func encode(_ cards: [Card]) -> String {
+        cards.map { card in
+            [card.english, card.turkish].map {
+                "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            }.joined(separator: ",")
+        }.joined(separator: "\n")
+    }
+
+    // Only an explicit header can declare extra columns.
+
     static func parse(_ input: String, separator: Character = ",") throws -> [Card] {
         var source = input.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
@@ -41,6 +50,7 @@ enum CSV {
         var closed = false
         var record = 1
         var first = true
+        var columns = 2
         for c in source + "\n" {
             if quoted {
                 if c == "\"" { quoted = false; closed = true }
@@ -57,7 +67,9 @@ enum CSV {
                 }
                 let header = first && fields[0].lowercased() == "english" && fields[1].lowercased() == "turkish"
                 first = false
-                if !header { rows.append(Card(english: fields[0], turkish: fields[1])) }
+                if header { columns = fields.count; continue }
+                guard fields.count <= columns else { throw Issue.invalid(record) }
+                rows.append(Card(english: fields[0], turkish: fields[1]))
             } else if c == "\"" {
                 if closed { field.append(c) }
                 else if !field.isEmpty { throw Issue.invalid(record) }
@@ -71,5 +83,12 @@ enum CSV {
         if quoted { throw Issue.invalid(record) }
         guard !rows.isEmpty else { throw Issue.empty }
         return rows
+    }
+}
+
+extension Position {
+    func advanced(by steps: Int, count: Int) -> Position {
+        guard count > 0, steps > 0 else { return self }
+        return Position(index: (index + steps % count) % count, reverse: false)
     }
 }

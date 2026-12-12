@@ -2,8 +2,9 @@ import Foundation
 
 struct Deck: Codable {
     var id = UUID()
+    var created: Date? = Date()
     var cards: [Card]
-    static let sample = Deck(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, cards: Card.samples)
+    static let sample = Deck(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, created: nil, cards: Card.samples)
 }
 
 enum Store {
@@ -54,11 +55,16 @@ enum Store {
         var deck: UUID
         var position = Position()
         var taps = 0
+        var changed: Date?
     }
 
-    static func progress(_ deck: Deck) throws -> Progress {
+    static func progressFile(_ key: String) -> String {
+        key.isEmpty ? "progress.json" : "progress-\(key).json"
+    }
+
+    static func progress(_ deck: Deck, key: String = "") throws -> Progress {
         let initial = Progress(deck: deck.id)
-        let saved = try read("progress.json", fallback: initial)
+        let saved = try read(progressFile(key), fallback: initial)
         return saved.deck == deck.id && deck.cards.indices.contains(saved.position.index) ? saved : initial
     }
 }

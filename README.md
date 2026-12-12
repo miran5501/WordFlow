@@ -1,13 +1,13 @@
 # WordFlow · iOS 17+ teknik prototipi
 
-Windows üzerinde kaynaklar hazırlandı. Swift derlemesi, XCTest, IPA üretimi, imzalama ve iPhone testi henüz yapılmadı. Bu sürümün amacı kişisel hesapla çalışan bir kurulum ve veri yolu seçmek. Gerçek kelime arşivinizi henüz yüklemeyin.
+Windows üzerinde kaynaklar hazırlandı. İlk sürümün Swift testleri ve IPA derlemeleri geçti. İmzalama ve iPhone testi bekliyor. Bu sürümün amacı kişisel hesapla çalışan bir kurulum ve veri yolu seçmek. Gerçek kelime arşivinizi henüz yüklemeyin.
 
 ## Ne biliyoruz?
 
 - [Apple hesap koşulları](https://developer.apple.com/help/account/basics/about-your-developer-account/) kişisel cihazda ücretsiz test imkânı tanıyor. Personal Team için 7 günlük profil ve aynı anda 10 App ID sınırını hesaba katın. GitHub'da derlemek cihaza yükleme yetkisi vermez.
 - [Apple iOS yetenek tablosunda](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) App groups satırının Apple Developer sütunu ücretsiz hesap için kontrol edilmelidir. Araştırma aracında grafik işaretleri kayboldu. Bu nedenle ücretsiz desteği kesin olarak doğrulayamadım. Actions günlüğünde ilk adım bu satırın ham HTML’ini, başlığı ve karşılaştırma satırlarını yazdırmayı dener. Sayfa alınamazsa veya biçimi değişirse tarayıcıdan bakın. ADP ücretli programdır. Tablo izin verse bile her iki imzalı profilin aynı grubu yetkilendirmesi gerekir. [Apple grup yapılandırması](https://developer.apple.com/help/account/identifiers/enable-app-capabilities/).
 - [AltStore Classic App IDs](https://faq.altstore.io/altstore-classic/app-ids) uzantılar için de kimlik kaydeder. WordFlow için iki kimlik payı bırakın. [AltStore kaynak kodu](https://github.com/altstoreio/AltStore/blob/develop/AltStore/Operations/FetchProvisioningProfilesOperation.swift#L414-L445) gruba takım kimliğini ekleyerek kaydetmeyi dener. Bu geliştirme dalındaki davranış yüklü sürümünüzde değişebilir. Resmi kılavuzda özel WidgetKit uzantısının çalışacağına dair garanti bulamadım.
-- [Apple etkileşimli widget belgelerine](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities) göre standart AppIntent varsayılan olarak uzantı sürecinde çalışır. Düğmeler uygulamayı açmayı istemez. Kilit ekranı kimlik doğrulaması isteyebilir. Yenileme isteğinin kesin zamanı iOS'a bağlıdır. Bu prototip manuel timeline kullanır.
+- [Apple etkileşimli widget belgelerine](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities) göre standart AppIntent varsayılan olarak uzantı sürecinde çalışır. Düğmeler uygulamayı açmayı istemez. Kilit ekranı kimlik doğrulaması isteyebilir. Yenileme isteğinin kesin zamanı iOS'a bağlıdır. İlerleme varsayılan olarak elle yapılır.
 - Basic ortak yetki istemez. İki ayrı yerel depo vardır. [Widget yapılandırması](https://developer.apple.com/documentation/widgetkit/making-a-configurable-widget) tek kartı elle taşıma olanağı verir. Bir diğer ücretsiz alternatif aynı sabit CSV'yi iki hedefe derleme sırasında eklemektir. Bu yöntemler dinamik eşitleme sağlamaz.
 - Group yalnızca bir deneydir. App Groups yetkisi verilmiyorsa ortak JSON deposu çalışmaz. Standart alternatif ücretli Apple Developer Program ile aynı kayıtlı grubu iki hedefe atamak ve her ikisini uygun profillerle imzalamaktır. AltStore'un tekrar imzalaması bu profilleri değiştirebilir. Bu proje ücretli hesap veya sertifika gerektiren imzalama işlemini otomatikleştirmez.
 
@@ -30,7 +30,7 @@ git push -u origin main
 
 ## AltStore Classic ile iPhone 15
 
-1. [Windows kurulum kılavuzundaki](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) bağlantılarla iTunes ve iCloud'u Apple'dan kurun. Microsoft Store sürümleri için kılavuzdaki özel yönergeleri izleyin. [AltStore Classic](https://altstore.io/) Windows paketini açıp AltServer'ı kurun ve yönetici olarak çalıştırın.
+1. [Windows kurulum kılavuzuna](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) göre Microsoft Store üzerinden iTunes ve ardından AltServer kurun. iCloud gerekmiyor.
 2. Telefonu USB ile bağlayın, kilidi açın ve bilgisayara güvenin. iTunes'da cihazın Özet ekranında Wi-Fi üzerinden eşzamanlamayı etkinleştirip uygulayın. Güvenlik duvarında AltServer'a özel ağ erişimi verin.
 3. Bildirim alanındaki AltServer → Install AltStore → iPhone yolunu izleyin. Apple hesabınızı AltServer'a girin. iPhone Ayarlar → Genel → VPN ve Aygıt Yönetimi altında geliştirici hesabına güvenin. Ayarlar → Gizlilik ve Güvenlik → Geliştirici Modu'nu açın, yeniden başlatıp onaylayın.
 4. AltStore Classic'te aynı hesapla giriş yapın, yerel ağ iznini verin. AltServer çalışırken USB veya aynı Wi-Fi üzerinden My Apps → + ile Dosyalar'dan Basic IPA'yı seçin. Uzantı sorulursa **Keep App Extensions** seçin. Uzantıyı kaldırmak testi geçersiz kılar.
@@ -53,6 +53,8 @@ River73,Nehir73
 
 ## Kapsam ve kararlar
 
-Uygulama destenin, uzantı ilerleme dosyasının tek yazarıdır. Yerel JSON dosyaları atomik yazılır. Yeni UUID eski sayacı geçersiz kılar. Grup adı için yalnızca bu projeye ait adaylar denenir. Profilde metin araması bir uyumluluk denemesidir, yetki sağlamaz. Tüm widget örnekleri aynı ilerlemeyi kullanır. CSV girişi ilk iki sütunu kullanır, kaydetme desteyi değiştirir. XCTest tırnak, BOM, Türkçe karakter, ayraç, geçersiz kayıt ve döngüsel seçim davranışını kapsar.
+Uygulama destenin, uzantı ilerleme dosyasının tek yazarıdır. Yerel JSON dosyaları atomik yazılır. Yeni UUID eski sayacı geçersiz kılar. Grup adı için yalnızca bu projeye ait adaylar denenir. Profilde metin araması bir uyumluluk denemesidir, yetki sağlamaz. Cihaz testinde İlerleme adı boş ve otomatik ilerleme kapalı kalsın. Uygulama yalnızca bu varsayılan sayacı okur. Ayrı ilerleme için widget ayarlarında farklı adlar verin. Aynı ayarlardaki widget’lar aynı sayacı kullanır. Otomatik modda 30 dakikalık geçişler planlanır, dokununca süre yeniden başlar. Tek kartta zamanlama çalışmaz.
+
+Başlıksız giriş iki sütun ister. Virgüllü karşılıkları çift tırnağa alın. Ek sütunlar ancak english,turkish ile başlayan uygun genişlikte bir başlık varsa atlanır. Onaylı değişiklik bir önceki desteyi yedekler. Geri yükleme kartları getirir ve ilerlemeyi sıfırlar. XCTest tırnak, BOM, Türkçe karakter, ayraç, geçersiz kayıt ve döngüsel seçim davranışını kapsar.
 
 Cihaz doğrulamasına kadar kapsam bu deneyle sınırlı. Sonraki aşamalar liste ve dosya yönetimi, bağımsız widget ayarları ve otomatik sıralama, ardından tam ekran çalışma, testler, tekrar ve istatistikler. Bunlar bu sürümde bulunmuyor.

@@ -12,29 +12,45 @@ struct Probe: View {
     @State private var status = ""
     @State private var error: String?
 
+    @State private var pending: [Card]?
+    @State private var restoring = false
+    @State private var backup: Deck?
+    @State private var loaded = false
+    @FocusState private var editing: Bool
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("Bağlantı") {
+                Section {
+                    Label("Kelime destem", systemImage: "rectangle.stack.fill")
+                        .font(.title2.bold()).foregroundStyle(.teal)
+                    Text(status).font(.headline)
+                    if let error { Text(error).foregroundStyle(.red) }
+                }
+                Section("Widget bağlantısı") {
                     Label(Store.group == nil ? "Ayrı depolar" : "Grup dizini bulundu",
                           systemImage: Store.group == nil ? "internaldrive" : "link")
-                    Text(status)
                     Button("Widget sonucunu oku") { refresh() }
                 }
                 Section {
                     TextEditor(text: $input)
                         .frame(minHeight: 140).font(.body.monospaced())
+                        .focused($editing)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
-                    Button("Desteyi kaydet") {
+                    Button("Desteyi kaydet", systemImage: "checkmark.circle") {
+                        editing = false
                         do {
-                            let cards = try CSV.parse(input)
-                            try Store.write(Deck(cards: cards), to: "deck.json")
-                            WidgetCenter.shared.reloadAllTimelines()
-                            refresh()
+                            restoring = false
+                            pending = try CSV.parse(input)
                         } catch { self.error = error.localizedDescription }
                     }
-                    if let error { Text(error).foregroundStyle(.red) }
-                } header: { Text("Deneme destesi") }
+                    if let backup {
+                        Button("Önceki desteyi geri yükle", systemImage: "arrow.uturn.backward") {
+                            restoring = true
+                            pending = backup.cards
+                        }
+                    }
+                } header: { Text("Kelimeler") }
                 footer: {
                     Text("Her satıra İngilizce,Türkçe yazın. Virgül içeren alanları çift tırnağa alın. Kaydetmek önceki desteyi değiştirir ve sayacı sıfırlar.")
                 }
@@ -43,17 +59,40 @@ struct Probe: View {
                         Text("Widget’ı Düzenle ekranında Kart alanına tek satır yapıştırın. Sayaç yalnızca widget’ta kalır.")
                         if let card = try? CSV.parse(input).first {
                             Button("İlk kartı kopyala") {
-                                UIPasteboard.general.string = [card.english, card.turkish].map {
-                                    "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-                                }.joined(separator: ",")
+                                UIPasteboard.general.string = CSV.encode([card])
                             }
                         }
                     }
                 }
             }.navigationTitle("WordFlow")
         }
-        .onAppear { refresh(load: true) }
+        .tint(.teal)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Bitti") { editing = false }
+            }
+        }
+        .confirmationDialog(restoring ? "Önceki deste geri yüklensin mi?" : "Deste değiştirilsin mi?",
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { cards in
+            Button(restoring ? "Geri yükle" : "Değiştir", role: .destructive) { save(cards) }
+            Button("Vazgeç", role: .cancel) {}
+        } message: { cards in
+            Text("\(cards.count) kart kaydedilecek. Mevcut deste tek yedek olarak saklanacak. Önceki yedek, kaydedilmemiş düzenlemeler ve widget ilerlemesi değişecek.")
+        }
+        .onAppear { refresh(load: !loaded) }
         .onChange(of: phase) { _, value in if value == .active { refresh() } }
+    }
+
+    private func save(_ cards: [Card]) {
+        do {
+            let previous = try Store.deck()
+            try Store.write(previous, to: "backup.json")
+            try Store.write(Deck(cards: cards), to: "deck.json")
+            WidgetCenter.shared.reloadAllTimelines()
+            refresh(load: true)
+        } catch { self.error = error.localizedDescription }
     }
 
     private func refresh(load: Bool = false) {
@@ -61,15 +100,13 @@ struct Probe: View {
             let deck = try Store.deck()
             let progress = try Store.progress(deck)
             if load {
-                input = deck.cards.map { card in
-                    [card.english, card.turkish].map {
-                        "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-                    }.joined(separator: ",")
-                }.joined(separator: "\n")
+                input = CSV.encode(deck.cards)
+                loaded = true
+                error = nil
             }
+            backup = try Store.read("backup.json", fallback: Optional<Deck>.none)
             status = "\(deck.cards.count) kart · \(deck.cards[progress.position.index].english)"
-            if Store.group != nil { status += "\nWidget işlem sayısı · \(progress.taps)" }
-            error = nil
+            if Store.group != nil { status += "\nVarsayılan widget işlem sayısı · \(progress.taps)" }
         } catch { self.error = error.localizedDescription }
     }
 }
